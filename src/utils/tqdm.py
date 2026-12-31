@@ -4,7 +4,7 @@
 # Copyright (c) 2025, Katsuma Inoue. All rights reserved.
 # This code is licensed under the MIT License.
 
-import sys
+import tqdm as _tqdm
 
 
 def is_env_notebook():
@@ -22,13 +22,21 @@ def is_env_notebook():
 
 
 if is_env_notebook():
-    # Jupyter Notebook environment
-    import tqdm.notebook
+    from tqdm import notebook as _tqdm
 
-    # from tqdm.notebook import *
-    sys.modules[__name__] = tqdm.notebook
+    tqdm = _tqdm.tqdm
+    trange = _tqdm.trange
 else:
-    import tqdm
 
-    # from tqdm import *
-    sys.modules[__name__] = tqdm
+    class tqdm(_tqdm.tqdm):
+        def __init__(self, *args, display=True, **kwargs):
+            if not display:
+                kwargs["disable"] = True
+            super().__init__(*args, **kwargs)
+
+    def trange(*args, **kwargs):
+        return tqdm(range(*args), **kwargs)
+
+
+def __getattr__(name):
+    return getattr(_tqdm, name)

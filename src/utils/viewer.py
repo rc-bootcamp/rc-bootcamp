@@ -80,7 +80,7 @@ def show_record(record, plot_keys, xlim=None, view_slice=(Ellipsis,)):
         if "pulse_range" in record:
             ax.fill_x(*record["pulse_range"], alpha=0.4, facecolor="gray")
         if "innate_range" in record:
-            ax.fill_x(*record["train_range"], alpha=0.4, facecolor="pink")
+            ax.fill_x(*record["innate_range"], alpha=0.4, facecolor="pink")
         ax.get_yaxis().set_tick_params(labelsize=12)
         ax.get_yaxis().set_label_coords(-0.1, 0.5)
         ax.get_yaxis().set_tick_params(labelsize=14)
@@ -109,11 +109,14 @@ def show_trajectory(y):
 
 
 def construct_delayed_coord(data, tau, ndim=2):
-    assert data.ndim == 1 or data.shape[-1] == 1
     if data.ndim == 1:
         data = data[:, None]
-    length = data.shape[0]
-    return np.concatenate([data[tau * d : length - tau * (ndim - d)] for d in range(ndim)], axis=-1)
+    if data.ndim != 2 or data.shape[1] != 1:
+        raise ValueError("data must be one-dimensional or have a single column")
+    if tau < 0 or ndim < 1:
+        raise ValueError("tau must be non-negative and ndim must be positive")
+    length = max(0, len(data) - tau * (ndim - 1))
+    return np.concatenate([data[tau * d : tau * d + length] for d in range(ndim)], axis=-1)
 
 
 def show_delayed_coord(*args, tau=10, labels=None, **kwargs):

@@ -12,7 +12,7 @@ The key features of this platform are listed below.
 Use language tags in markdown cells to include multiple languages in the same notebook.
 When building, the `Makefile` extracts only the sections tagged for the chosen language.
 Those pieces are then combined into per-language notebooks, meaning a single source notebook can produce versions for different languages.
-English (`en`) and Japanese (`ja`) are currently supported; you can add other languages by adding tags and translations and updating `LANGUAGES` in the `Makefile`.
+English (`en`), Japanese (`ja`) and Chinese (`zh` - contributed via [#4](https://github.com/rc-bootcamp/rc-bootcamp/pull/4)) are currently supported; you can add other languages by adding tags and translations and updating `LANGUAGES` in the `Makefile`.
 
 2. **Automatic fill-in-the-blank exercise generation**:
 Add special markers in code cells and the build will replace those parts with placeholders (`...`) to create exercises.
@@ -65,20 +65,22 @@ uv run make
 ```
 
 A successful build creates `product/rc-bootcamp_[LANG][MODE_SUFFIX]/` directories for each language and mode.
-By default, the build creates four product folders:
+By default, the build creates six product folders:
 - `product/rc-bootcamp_en`: English exercise version.
 - `product/rc-bootcamp_en_sol`: English solution version.
 - `product/rc-bootcamp_ja`: Japanese exercise version.
 - `product/rc-bootcamp_ja_sol`: Japanese solution version.
+- `product/rc-bootcamp_zh`: Chinese exercise version.
+- `product/rc-bootcamp_zh_sol`: Chinese solution version.
 
 ## Editing notebooks
 This section provides guidelines for editing notebooks (`.ipynb` files).
 All notebooks are under `src/`.
 
 ### Markdown cells
-Use language tags such as `[en]: #` and `[ja]: #` to include multiple languages in the same markdown cell.
+Use language tags such as `[en]: #`, `[ja]: #`, and `[zh]: #` to include multiple languages in the same markdown cell.
 Use `[END]: #` to end language-specific sections for shared content (e.g., math or figures).
-The example below shows a markdown cell with English and Japanese sections, plus shared math.
+The example below shows a markdown cell with English, Japanese, and Chinese sections, plus shared math.
 
 ```markdown
 [en]: #
@@ -86,6 +88,9 @@ Hello, this is an English sentence.
 
 [ja]: #
 こんにちは、これは日本語の文章です。
+
+[zh]: #
+你好，这是一句中文句子。
 
 [END]: #
 $$
@@ -97,6 +102,9 @@ where $a$, $b$, and $c$ are variables.
 
 [ja]: #
 ここで$a$、$b$、$c$は変数です。
+
+[zh]: #
+这里的$a$、$b$、$c$是变量。
 ```
 
 During build, the English version (`en`) will include only the `[en]: #` sections and the shared content, while the blocks for other languages are omitted.
@@ -123,9 +131,20 @@ $$
 ここで$a$、$b$、$c$は変数です。
 ```
 
+The Chinese version (`zh`) will be:
+```markdown
+你好，这是一句中文句子。
+
+$$
+a + b = c
+$$
+
+这里的$a$、$b$、$c$是变量。
+```
+
 To add another language, add its tag and content in the same way.
 The new language tag should be added to `LANGUAGES` in `Makefile`.
-Use language tags following [ISO 639-1](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes) (e.g., `es` for Spanish, `zh` for Chinese).
+Use language tags following [ISO 639-1](https://en.wikipedia.org/wiki/List_of_ISO_639_language_codes) (e.g., `es` for Spanish, `de` for German).
 
 #### Images
 Put images in `assets/` and link them from notebooks in `src/` using a relative path like `../assets/example_image.webp`.
@@ -195,6 +214,9 @@ Figure 1: An example caption.
 [ja]: #
 図1: キャプションの例。
 
+[zh]: #
+图1: 图例示例。
+
 [END]: #
 
 [/figc]: #
@@ -236,7 +258,7 @@ Example:
 
 ```python
 def solution(x):
-    y = x ** 2
+    y = x**2
     print(y)  # BLANK Print the processed value
     return y
 ```
@@ -245,7 +267,7 @@ Build result:
 
 ```python
 def solution(x):
-    y = x ** 2
+    y = x**2
     ...  # TODO Print the processed value
     return y
 ```
@@ -320,6 +342,7 @@ def solution(a, b):
     ans = a + b
     return ans
     # END
+
 
 test_func(solution, "sample_problem")
 show_solution("sample_problem", "solution")
@@ -402,8 +425,9 @@ The `make deploy` command builds the project using the steps below.
 5. Convert selected notebooks (README.ipynb by default) to markdown (`.md`) and PDF (`.pdf`).
 6. Copy built notebooks, converted files, and required root settings and libraries into `product/rc-bootcamp_[LANG][MODE_SUFFIX]/`.
 
-`make deploy` builds all languages in `LANGUAGES` (default: `en ja`) and modes in `MODES` (default: `ex sol`), producing four output folders.
+`make deploy` builds all languages in `LANGUAGES` (default: `en ja zh`) and modes in `MODES` (default: `ex sol`), producing six output folders.
 To build a single language or mode, run `make [LANG]` or `make [LANG]_[MODE]` (e.g., `make en` or `make ja_ex`).
+Rebuilds overwrite generated files at the same paths and remove files recorded by the previous build that are no longer selected. Files not recorded in the generated directory's `.generated-files.json` manifest are not removed. To preserve edits to generated notebooks or to start with a clean output from an older build that has no manifest, build into a new, empty directory (e.g., `make PRODUCT_DIR="$PWD/product-fresh"`).
 
 You can include or exclude targets with `[LANG]_include` and `[LANG]_exclude` variables, which accept space-separated glob patterns for notebook filenames (without extensions).
 For example, to build only chapters 1-5 and `README` in English exercise mode, run:
@@ -422,8 +446,9 @@ You can set these variables in the `Makefile` to avoid repeating them.
 The `[LANG]_include` and `[LANG]_exclude` variables also work with `make dist` and `make test`, which is handy for building only part of the notebooks during translation.
 
 #### `make dist` / `make [LANG]-dist` / `make [LANG]_[MODE]-dist`
-`make dist` does the same as `make deploy` but creates a zip archive at `product/rc-bootcamp_[LANG][MODE_SUFFIX].zip` in stead of a folder in step 6.
+`make dist` does the same as `make deploy` but creates ZIP archives at `product/rc-bootcamp_[LANG][MODE_SUFFIX].zip` instead of folders in step 6, plus a base ZIP from Git HEAD.
 For example, run `make en-dist` or `make ja_ex-dist` to archive a specific build.
+After all selected archives succeed, `make dist` removes obsolete ZIPs recorded in `product/.dist-archives/`. The per-language and per-mode targets do not prune other archives. An unrecorded regular file at a selected output path is not overwritten; move it or choose a different output directory. A symbolic link at a selected path is replaced without writing to its target.
 
 #### `make mark` / `make [LANG]-mark` / `make [LANG]_[MODE]-mark`
 `make mark` runs only steps 2, 3 and 5 of `make deploy` (Run test on source files, create the build dir, split notebooks by language tags, and convert notebooks to `.md`/`.pdf`).
@@ -512,9 +537,12 @@ en
 en-dist
 en_ex
 en_ex-dist
+en_ex-mark
 en_ex-test
+en-mark
 en_sol
 en_sol-dist
+en_sol-mark
 en_sol-test
 en-test
 help
@@ -522,13 +550,29 @@ ja
 ja-dist
 ja_ex
 ja_ex-dist
+ja_ex-mark
 ja_ex-test
+ja-mark
 ja_sol
 ja_sol-dist
+ja_sol-mark
 ja_sol-test
 ja-test
+mark
 test
-test-src
+test-init
+zh
+zh-dist
+zh_ex
+zh_ex-dist
+zh_ex-mark
+zh_ex-test
+zh-mark
+zh_sol
+zh_sol-dist
+zh_sol-mark
+zh_sol-test
+zh-test
 ```
 
 ## License
