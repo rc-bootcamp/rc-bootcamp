@@ -56,4 +56,5 @@ def dataset():
         theta = rnd.uniform(dt * 2, 10.0)
         N = random.randint(2, 128)
         A, B = transition_leg_t(N, theta)
-        yield to_args(dt, A, B)
+        # Allow round-off near zero when comparing discretized matrices.
+        yield to_args(dt, A, B, abs_tol=1e-12)
