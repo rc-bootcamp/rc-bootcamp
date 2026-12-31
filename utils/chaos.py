@@ -23,6 +23,8 @@ def runge_kutta(dt, func, **kwargs):
 
 
 def lorenz_func(z, a=10, b=28, c=8.0 / 3.0):
+    z = np.asarray(z)
+    z = z.astype(np.result_type(z.dtype, 1.0), copy=False)
     assert z.shape[-1] == 3
     z_dot = np.zeros_like(z)
     z_dot[..., 0] = a * (z[..., 1] - z[..., 0])
@@ -32,6 +34,8 @@ def lorenz_func(z, a=10, b=28, c=8.0 / 3.0):
 
 
 def chongxin_func(z, a=10, b=40, c=2.5, k=1, h=4):
+    z = np.asarray(z)
+    z = z.astype(np.result_type(z.dtype, 1.0), copy=False)
     z_dot = np.zeros_like(z)
     z_dot[..., 0] = a * (z[..., 1] - z[..., 0])
     z_dot[..., 1] = b * z[..., 0] - k * z[..., 0] * z[..., 2]
@@ -52,6 +56,10 @@ def sample_mg_dynamics(
     display=True,
     **kwargs,
 ):
+    if num_split < 2:
+        raise ValueError("num_split must be at least 2")
+    if time_steps < 0:
+        raise ValueError("time_steps must be non-negative")
     t_pre = np.linspace(-tau, 0, num_split)
     dt = t_pre[1] - t_pre[0]
     gs = [values_before_zero(t) for t in t_pre]
@@ -63,6 +71,8 @@ def sample_mg_dynamics(
         gn = mg_func_rk4(gs[-1])
         gs = gs[1:] + [gn]
         if out is None:
-            out = np.zeros((time_steps, *gs[-1].shape))
-        out[idx] = gs[-1]
+            out = np.empty((time_steps, *np.shape(gn)))
+        out[idx] = gn
+    if out is None:
+        out = np.empty((0, *np.shape(gs[-1])))
     return ts, out

@@ -12,12 +12,13 @@ import itertools
 import math
 import sys
 import time
+from copy import deepcopy
 
 import numpy as np
 from IPython.lib.pretty import pretty
 
 
-def to_args(*args, rel_tol=1e-9, abs_tol=0.0, **kwargs):
+def to_args(*args, rel_tol=None, abs_tol=None, **kwargs):
     return args, kwargs, dict(rel_tol=rel_tol, abs_tol=abs_tol)
 
 
@@ -53,25 +54,38 @@ def recursive_print_dict(d, indent=0, size=2):
             print(f"{space}{k}: {v}")
 
 
-def check_match(ret_sol, ret_out, rel_tol=1e-9, abs_tol=0.0) -> tuple[bool, str]:
-    try:
-        assert len(ret_sol) == len(ret_out), "The number of returns are different!"
-        for out_id, (sol, out) in enumerate(zip(ret_sol, ret_out, strict=False)):
-            t_sol, t_out = type(sol), type(out)
-            assert t_sol is t_out, f"#{out_id + 1}'s types are different!"
-            if t_sol is np.ndarray:
-                assert sol.shape == out.shape, f"#{out_id + 1}'s shapes are different!"
-                assert sol.dtype == out.dtype, f"#{out_id + 1}'s dtypes are different!"
-                assert np.allclose(sol, out), f"#{out_id + 1}'s values are not close!"
-            elif t_sol is float:
-                assert math.isclose(sol, out, abs_tol=abs_tol, rel_tol=rel_tol), (
-                    f"#{out_id + 1}'s values are not close!"
-                )
-            else:
-                assert sol == out, f"#{out_id + 1}'s values are not equal!"
-        return True, ""
-    except AssertionError as errmsg:
-        return False, errmsg
+def check_match(ret_sol, ret_out, rel_tol=None, abs_tol=None) -> tuple[bool, str]:
+    # Preserve the original defaults for array and scalar comparisons separately.
+    array_tol = {} if rel_tol is None else {"rtol": rel_tol}
+    if abs_tol is not None:
+        array_tol["atol"] = abs_tol
+    scalar_rtol = 1e-9 if rel_tol is None else rel_tol
+    scalar_atol = 0.0 if abs_tol is None else abs_tol
+    if len(ret_sol) != len(ret_out):
+        return False, "The number of returns are different!"
+    for out_id, (sol, out) in enumerate(zip(ret_sol, ret_out, strict=True), start=1):
+        if type(sol) is not type(out):
+            return False, f"#{out_id}'s types are different!"
+        if isinstance(sol, np.ndarray):
+            if sol.shape != out.shape:
+                return False, f"#{out_id}'s shapes are different!"
+            if sol.dtype != out.dtype:
+                return False, f"#{out_id}'s dtypes are different!"
+            if sol.dtype.kind in "iufc":
+                # Keep the legacy relative-tolerance reference for arrays.
+                if not np.allclose(sol, out, **array_tol):
+                    return False, f"#{out_id}'s values are not close!"
+            elif not np.array_equal(sol, out):
+                return False, f"#{out_id}'s values are not equal!"
+        elif isinstance(sol, np.inexact):
+            if not np.isclose(out, sol, rtol=scalar_rtol, atol=scalar_atol):
+                return False, f"#{out_id}'s values are not close!"
+        elif isinstance(sol, float):
+            if not math.isclose(sol, out, abs_tol=scalar_atol, rel_tol=scalar_rtol):
+                return False, f"#{out_id}'s values are not close!"
+        elif sol != out:
+            return False, f"#{out_id}'s values are not equal!"
+    return True, ""
 
 
 def load_module(file_name: str, data_dir: str = "./data"):
@@ -89,13 +103,17 @@ def load_module(file_name: str, data_dir: str = "./data"):
 def test_func(func, file_name, debug_mode=0, multiple_output=False, **kwargs):
     mod = load_module(file_name, **kwargs)
     solution, dataset = mod.solution, mod.dataset
-    for idx, (args, kwargs, toleance) in enumerate(dataset()):
-        ret_sol, t_sol = calc_time(solution, *args, **kwargs)
-        ret_out, t_out = calc_time(func, *args, **kwargs)
+    idx = -1
+    for idx, (args, kwargs, tolerance) in enumerate(dataset()):
+        # Each function gets its own inputs; keep the original case for diagnostics.
+        sol_args, sol_kwargs = deepcopy((args, kwargs))
+        out_args, out_kwargs = deepcopy((args, kwargs))
+        ret_sol, t_sol = calc_time(solution, *sol_args, **sol_kwargs)
+        ret_out, t_out = calc_time(func, *out_args, **out_kwargs)
         if not multiple_output:
             ret_sol = (ret_sol,)
             ret_out = (ret_out,)
-        match, errmsg = check_match(ret_sol, ret_out, **toleance)
+        match, errmsg = check_match(ret_sol, ret_out, **tolerance)
         if debug_mode >= 1 or abs(debug_mode) == 1:
             t_sol_s = "t_sol {:.2e}[s]".format(t_sol)
             t_out_s = "t_out {:.2e}[s]".format(t_out)
@@ -122,7 +140,10 @@ def test_func(func, file_name, debug_mode=0, multiple_output=False, **kwargs):
             # print(info_dict)
             recursive_print_dict(info_dict)
             return
-    print(f"OK! (pass all {idx + 1} cases)")
+    if idx < 0:
+        print("Failed! (no test cases)")
+    else:
+        print(f"OK! (pass all {idx + 1} cases)")
 
 
 def show_solution(file_name, name="solution", **kwargs):
