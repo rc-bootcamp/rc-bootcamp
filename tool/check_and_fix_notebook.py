@@ -174,13 +174,13 @@ def check_and_fix_notebook(path, fix=False, default_metadata=None, dry_run=False
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+    parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("pathes", type=str, nargs="+")
     parser.add_argument("--python_version_file", type=str, default="./.python-version")
     parser.add_argument("--fix", action="store_true")
     parser.add_argument("--dry_run", action="store_true")
     parser.add_argument("--is_build", action="store_true")
-    args, unknown = parser.parse_known_args()
+    args = parser.parse_args()
     with open(args.python_version_file, "r") as f:
         python_version = f.read().strip()
     default_metadata = {

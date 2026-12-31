@@ -258,7 +258,7 @@ Example:
 
 ```python
 def solution(x):
-    y = x ** 2
+    y = x**2
     print(y)  # BLANK Print the processed value
     return y
 ```
@@ -267,7 +267,7 @@ Build result:
 
 ```python
 def solution(x):
-    y = x ** 2
+    y = x**2
     ...  # TODO Print the processed value
     return y
 ```
@@ -342,6 +342,7 @@ def solution(a, b):
     ans = a + b
     return ans
     # END
+
 
 test_func(solution, "sample_problem")
 show_solution("sample_problem", "solution")
@@ -426,6 +427,7 @@ The `make deploy` command builds the project using the steps below.
 
 `make deploy` builds all languages in `LANGUAGES` (default: `en ja zh`) and modes in `MODES` (default: `ex sol`), producing six output folders.
 To build a single language or mode, run `make [LANG]` or `make [LANG]_[MODE]` (e.g., `make en` or `make ja_ex`).
+Rebuilds overwrite generated files at the same paths and remove files recorded by the previous build that are no longer selected. Files not recorded in the generated directory's `.generated-files.json` manifest are not removed. To preserve edits to generated notebooks or to start with a clean output from an older build that has no manifest, build into a new, empty directory (e.g., `make PRODUCT_DIR="$PWD/product-fresh"`).
 
 You can include or exclude targets with `[LANG]_include` and `[LANG]_exclude` variables, which accept space-separated glob patterns for notebook filenames (without extensions).
 For example, to build only chapters 1-5 and `README` in English exercise mode, run:
@@ -444,8 +446,9 @@ You can set these variables in the `Makefile` to avoid repeating them.
 The `[LANG]_include` and `[LANG]_exclude` variables also work with `make dist` and `make test`, which is handy for building only part of the notebooks during translation.
 
 #### `make dist` / `make [LANG]-dist` / `make [LANG]_[MODE]-dist`
-`make dist` does the same as `make deploy` but creates a zip archive at `product/rc-bootcamp_[LANG][MODE_SUFFIX].zip` in stead of a folder in step 6.
+`make dist` does the same as `make deploy` but creates ZIP archives at `product/rc-bootcamp_[LANG][MODE_SUFFIX].zip` instead of folders in step 6, plus a base ZIP from Git HEAD.
 For example, run `make en-dist` or `make ja_ex-dist` to archive a specific build.
+After all selected archives succeed, `make dist` removes obsolete ZIPs recorded in `product/.dist-archives/`. The per-language and per-mode targets do not prune other archives. An unrecorded regular file at a selected output path is not overwritten; move it or choose a different output directory. A symbolic link at a selected path is replaced without writing to its target.
 
 #### `make mark` / `make [LANG]-mark` / `make [LANG]_[MODE]-mark`
 `make mark` runs only steps 2, 3 and 5 of `make deploy` (Run test on source files, create the build dir, split notebooks by language tags, and convert notebooks to `.md`/`.pdf`).

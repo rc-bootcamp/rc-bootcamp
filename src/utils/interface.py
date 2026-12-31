@@ -194,9 +194,12 @@ class InteractiveViewer(object):
             self.t_till += self.speed.value
 
     def on_input_button_click(self, *_args, index=0, **kwargs):
+        pulse_range = (self.t_now, self.t_now + self.pulse_period, index)
+        if pulse_range in self.input_ranges:
+            return
         rect = plt.Rectangle(
             xy=[self.t_now, -1.1],
-            width=100,
+            width=self.pulse_period,
             height=2.2,
             edgecolor=None,
             facecolor="k",
@@ -205,7 +208,7 @@ class InteractiveViewer(object):
             **kwargs,
         )
         self.fig[0].add_patch(rect)
-        self.input_ranges[(self.t_now, self.t_now + self.pulse_period, index)] = rect
+        self.input_ranges[pulse_range] = rect
 
     def on_play_playing_changed(self, *_change):
         if task := self.tasks.pop("emulate", None):

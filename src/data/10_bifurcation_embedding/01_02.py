@@ -47,9 +47,12 @@ def emulate_with_controll(
 
 
 def run_train_and_eval(t_washout, t_train, t_eval, x0, net, w_feed, w_param, w_out, us, ds, display=True):
+    eval_start = t_washout + t_train
+    eval_slice = slice(eval_start, eval_start + t_eval)
+
     # training phase (open loop)
     record_t = emulate_with_controll(
-        t_washout + t_train,
+        eval_start,
         x0,
         net,
         w_feed,
@@ -57,15 +60,14 @@ def run_train_and_eval(t_washout, t_train, t_eval, x0, net, w_feed, w_param, w_o
         w_out,
         us,
         ds,
-        open_range=[0, t_washout + t_train],
+        open_range=[0, eval_start],
         label="Train",
         display=display,
     )
 
-    # run ridge_regression and update the weight
-    x_train = record_t["x"][t_washout : t_washout + t_train]  # t \in [t_washout, t_washout + t_train)
-    y_train = record_t["y"][t_washout : t_washout + t_train]  # t \in [t_washout, t_washout + t_train)
-    y_eval = ds[t_washout + t_train : t_washout + t_train + t_eval]
+    # run ridge regression and update the weight
+    x_train = record_t["x"][t_washout:eval_start]
+    y_train = record_t["y"][t_washout:eval_start]
 
     # train w_out with x_train and y_train
     w_out.train(
@@ -75,8 +77,10 @@ def run_train_and_eval(t_washout, t_train, t_eval, x0, net, w_feed, w_param, w_o
 
     # evaluation phase (closed loop)
     x1 = np.array(record_t["x"][-1])
-    record_e = emulate_with_controll(t_eval, x1, net, w_feed, w_param, w_out, us=us, label="Eval", display=display)
-    record_e["d"] = y_eval
+    record_e = emulate_with_controll(
+        t_eval, x1, net, w_feed, w_param, w_out, us=us[eval_slice], label="Eval", display=display
+    )
+    record_e["d"] = ds[eval_slice]
     return record_t, record_e
 
 
@@ -86,6 +90,16 @@ def solution(*args, **kwargs):
 
 
 def dataset():
+    # With no recurrence or output feedback, the evaluation states after x1 must equal u[3:5].
+    x0 = np.zeros(1)
+    net = ESN(1, f=None, weight=np.zeros((1, 1)))
+    w_feed = Linear(1, 1, weight=np.zeros((1, 1)))
+    w_param = Linear(1, 1, weight=np.ones((1, 1)))
+    w_out = RidgeReadout(1, 1, lmbd=1.0)
+    us = np.arange(5, dtype=float)[:, None]
+    ds = np.zeros_like(us)
+    yield to_args(1, 2, 2, x0, net, w_feed, w_param, w_out, us, ds, display=False)
+
     random.seed(329473832974329)
     rnd = np.random.default_rng(random.randint(0, (2 << 63) - 1))
     for _idx in range(20):
