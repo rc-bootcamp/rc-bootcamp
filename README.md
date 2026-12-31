@@ -18,7 +18,7 @@ Google Colaboratory (Colab) はJupyter Notebookのフロントエンドインタ
 一方で計算リソースが無料版だと限定的な点、時間が経過するとインスタンスがシャットダウンしてしまう点から、ある程度慣れたら **以降に紹介するローカルで実行する方法の導入を推奨します**。
 
 0. Googleのアカウントが必要ですので用意してください。
-1. https://rc-bootcamp.github.io/ja/ から学びたい章を選び、Colabのアイコンをクリックしてください。Colabが起動します。
+1. [日本語ページ](https://rc-bootcamp.github.io/ja/) から学びたい章を選び、Colabのアイコンをクリックしてください。Colabが起動します。
 
 Google Drive上でColabを開きたい場合以下の手順を踏んでください。
 

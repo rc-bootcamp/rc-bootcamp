@@ -10,6 +10,7 @@ __all__ = ["Figure"]
 import math
 import os
 import sys
+from pathlib import Path
 
 # importing matplotlib previously for avoiding Qt Errors
 import matplotlib
@@ -50,7 +51,7 @@ def create_grid(self, nrows, ncols, **kwargs):
 
 
 def share_x(self, ax):
-    self.get_shared_x_axes().join(self, ax)
+    self.sharex(ax)
 
 
 def convert_3d(self):
@@ -83,9 +84,9 @@ def fill_x(self, x0, x1, edgecolor=None, facecolor="pink", alpha=0.7, zorder=0, 
 def fill_y(self, y0, y1, edgecolor=None, facecolor="cyan", alpha=0.7, zorder=0, **kwargs):
     x0, x1 = self.get_xlim()
     rect = plt.Rectangle(
-        xy=[x0, min(y0, y1)],
+        xy=[min(x0, x1), min(y0, y1)],
         width=abs(x1 - x0),
-        height=y1 - y0,
+        height=abs(y1 - y0),
         edgecolor=edgecolor,
         facecolor=facecolor,
         alpha=alpha,
@@ -101,13 +102,10 @@ def fill_std(self, x, y, std, alpha=0.5, **kwargs):
 
 
 def plot_dataframe(self, df, **kwargs):
-    print(df)
-    x = df.columns.tolist()
-    y = df.index.tolist()
-    y.reverse()
-    z = df.values
-    print(z)
-    self.plot_matrix(z, x=x, y=y, **kwargs)
+    kwargs.setdefault("origin", "upper")
+    kwargs.setdefault("xticks_kws", {"fmt": str})
+    kwargs.setdefault("yticks_kws", {"fmt": str})
+    self.plot_matrix(df.to_numpy(), x=df.columns.tolist(), y=df.index.tolist(), **kwargs)
 
 
 def plot_matrix(
@@ -198,7 +196,7 @@ def plot_matrix(
         mat2 = contour_filter(mat) if contour_filter is not None else mat
         if contour_blur is not None:
             mat2 = gaussian_filter(mat2, sigma=contour_blur, order=0)
-        imc = self.contour(np.arange(x.shape[0]), np.arange(y.shape[0]), mat2, **sacle_kws, **contour_kws)
+        imc = self.contour(np.arange(x_size), np.arange(y_size), mat2, **sacle_kws, **contour_kws)
         if contour_label:
             self.clabel(imc, imc.levels, inline=True, **clabel_kws)
 
@@ -230,16 +228,14 @@ def bar_stack(self, data, **kwargs):
 
 
 def bar_plot(self, margin=0.2, space=0):
+    if not getattr(self, "bar_data", None):
+        return
     ndata = len(self.bar_data)
     width = (1.0 - (2 * margin + (ndata - 1) * space)) / ndata
-    for idx, y in enumerate(self.bar_data):
-        if type(y) is tuple:
-            x = [margin + width * (idx + 0.5) + space * idx + idx - 0.5 for idx in range(len(y[0]))]
-            self.bar(x, y[0], width=width, align="center", **y[1])
-        else:
-            x = [margin + width * (idx + 0.5) + space * idx + idy - 0.5 for idy in range(len(y))]
-            self.bar(x, y, width=width, align="center")
-    self.set_xticks([idx for idx in range(max([len(y[0]) for y in self.bar_data]))])
+    for idx, (y, kwargs) in enumerate(self.bar_data):
+        x = np.arange(len(y)) + margin + width * (idx + 0.5) + space * idx - 0.5
+        self.bar(x, y, width=width, align="center", **kwargs)
+    self.set_xticks(np.arange(max(len(y) for y, _ in self.bar_data)))
     self.bar_data = []
 
 
@@ -303,7 +299,7 @@ def scientific_ticker(self, axis, sci_format="%1.10e"):
     f = mticker.ScalarFormatter(useOffset=False, useMathText=True)
 
     def g(x, pos):
-        return "${}$".format(f._formatSciNotation("%1.10e" % x))
+        return "${}$".format(f._formatSciNotation(sci_format % x))
 
     if "x" in axis:
         self.xaxis.set_major_formatter(mticker.FuncFormatter(g))
@@ -389,8 +385,8 @@ class FigureWrapper(plt.Figure):
         plt.close(self)
 
     def savefig(self, file_name, tight_layout=True, **kwargs):
-        if type(file_name) is str:
-            os.makedirs(os.path.dirname(file_name), exist_ok=True)
+        if isinstance(file_name, (str, os.PathLike)):
+            Path(file_name).parent.mkdir(parents=True, exist_ok=True)
         if tight_layout:
             self.tight_layout()
         super(FigureWrapper, self).savefig(file_name, **kwargs)
