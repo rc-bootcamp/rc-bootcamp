@@ -18,7 +18,7 @@ Additionally, you can save your notebooks to Google Drive to review your code an
 Note that free-tier resources are limited and sessions may time out after periods of inactivity. Therefore, we recommend transitioning to a local environment once you become familiar with the basics.
 
 0. Create or sign in to your Google account.
-1. Visit https://rc-bootcamp.github.io/ and select the chapter you want to learn, then click the Colab icon to launch the notebook.
+1. Visit [Main Page](https://rc-bootcamp.github.io/) and select the chapter you want to learn, then click the Colab icon to launch the notebook.
 
 To save and sync your progress with Google Drive, follow these steps:
 

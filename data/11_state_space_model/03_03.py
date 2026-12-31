@@ -1,8 +1,8 @@
 import random
 
 import numpy as np
-
 from ipc_module.polynomial import Legendre
+
 from utils.tester import to_args
 
 

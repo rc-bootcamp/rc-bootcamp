@@ -7,6 +7,7 @@
 import math
 
 import numpy as np
+from scipy.sparse.csgraph import connected_components
 from scipy.sparse.linalg import ArpackNoConvergence, eigs
 
 
@@ -82,7 +83,6 @@ class RidgeReadout(Linear):
         """
         assert (x.ndim > 1) and (x.shape[-1] == self.input_dim)
         assert (y.ndim > 1) and (y.shape[-1] == self.output_dim)
-        *batch_size, _data_size, _input_dim = x.shape
         x_biased = np.ones((*x.shape[:-1], self.input_dim + 1), dtype=self.dtype)
         x_biased[..., 1:] = x
         xtx = x_biased.swapaxes(-2, -1) @ x_biased
@@ -91,7 +91,7 @@ class RidgeReadout(Linear):
             xtx += self.lmbd * np.eye(self.input_dim + 1)
         sol = np.matmul(np.linalg.pinv(xtx), xty)
         self.weight = sol[..., 1:, :].swapaxes(-2, -1)
-        self.bias = sol[..., :1, :] if len(batch_size) > 0 else sol[..., 0, :]
+        self.bias = sol[..., :1, :] if sol.ndim > 2 else sol[0, :]
         return self.weight, self.bias
 
 
@@ -147,11 +147,30 @@ class ESN(Module):
                     self.rnd.shuffle(w_con)
                     w_con = w_con.reshape((dim, dim))
                     self.weight = self.weight * w_con
-                if not normalize:
+                if not normalize or not np.any(self.weight):
                     break
-                eigen_values = eigs(self.weight, return_eigenvectors=False, k=1, which="LM", v0=np.ones(self.dim))
-                spectral_radius = max(abs(eigen_values))
-                self.weight = self.weight / spectral_radius
+                eig_weight = self.weight
+                if eig_weight.dtype == np.float16:
+                    # Match SciPy's dense fallback for dimensions 1–2 and ARPACK otherwise.
+                    eig_weight = eig_weight.astype(np.float32 if self.dim <= 2 else np.float64)
+                if self.dim <= 64:
+                    eigen_values = np.linalg.eigvals(eig_weight)
+                else:
+                    # Acyclic weights are nilpotent: leave them unscaled, even if ARPACK would return a nonzero estimate.
+                    if (
+                        self.p < 1.0
+                        and not np.any(self.weight.diagonal())
+                        and connected_components(self.weight, connection="strong", return_labels=False) == self.dim
+                    ):
+                        break
+                    eigen_values = eigs(eig_weight, return_eigenvectors=False, k=1, which="LM", v0=np.ones(self.dim))
+                    scale = np.max(np.abs(self.weight))
+                    if np.max(np.abs(eigen_values)) <= np.finfo(eigen_values.real.dtype).eps * scale:
+                        eigen_values = np.linalg.eigvals(eig_weight)
+                spectral_radius = np.max(np.abs(eigen_values))
+                # A zero spectral radius cannot be normalized to one.
+                if spectral_radius > 0:
+                    self.weight = self.weight / spectral_radius
                 break
             except ArpackNoConvergence:
                 continue
